@@ -18,7 +18,9 @@ running Pi-hole.
 Collectors for CPU, memory, thermal, throttle, clock, disk, filesystem,
 network, uptime and self-monitor are in tree, with a Prometheus `/metrics`
 endpoint and a process top list. Packaging and release automation land via
-GoReleaser.
+GoReleaser. Every green push to `main` runs [svu](https://github.com/caarlos0/svu)
+against conventional commits (`feat` → minor, `fix` → patch, `!` / BREAKING
+CHANGE → major under v0 rules) and, when the version changes, tags and releases.
 
 ## Install
 
