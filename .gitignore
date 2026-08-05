@@ -1,0 +1,15 @@
+# Anchored to the repository root: web/dist is a committed build artefact, so
+# that `go build` alone produces a working binary.
+/bin/
+/dist/
+
+# Local runtime configuration; it holds the access token.
+pistat.toml
+
+# Fixture archives produced by scripts/capture-fixtures.sh. They contain the
+# capturing host's process list and mount layout and must be curated before
+# anything from them is committed.
+pistat-fixtures-*/
+pistat-fixtures-*.tar.gz
+
+.DS_Store

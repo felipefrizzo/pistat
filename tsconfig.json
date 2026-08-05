@@ -1,0 +1,25 @@
+{
+  "//": "For editors and `tsc --noEmit` only. Bundling is done by esbuild via the Go API; see web/build.",
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": false,
+    "paths": {
+      "preact": ["./web/vendor/preact/src/index.d.ts"],
+      "preact/hooks": ["./web/vendor/preact/hooks/src/index.d.ts"],
+      "preact/jsx-runtime": ["./web/vendor/preact/jsx-runtime/src/index.d.ts"],
+      "uplot": ["./web/vendor/uplot/dist/uPlot.d.ts"]
+    }
+  },
+  "include": ["web/src"]
+}

@@ -1,0 +1,50 @@
+[Unit]
+Description=pistat system metrics
+Documentation=https://github.com/felipefrizzo/pistat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/pistat -config /etc/pistat/config.toml
+Restart=on-failure
+RestartSec=5s
+
+# pistat reads /proc and /sys and needs no privileges to do it. Everything
+# below is the difference between a metrics daemon and a foothold.
+DynamicUser=yes
+StateDirectory=pistat
+ConfigurationDirectory=pistat
+ConfigurationDirectoryMode=0700
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=default
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+# A monitoring daemon that can exhaust the machine it monitors is worse than no
+# monitoring at all. These are generous against the measured budget.
+MemoryMax=64M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
