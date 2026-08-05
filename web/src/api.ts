@@ -1,4 +1,11 @@
-export type Unit = "percent" | "bytes" | "celsius" | "hertz" | "bool";
+export type Unit =
+  | "percent"
+  | "bytes"
+  | "celsius"
+  | "hertz"
+  | "bool"
+  | "seconds"
+  | "bps";
 
 export type Tier = "live" | "history";
 
@@ -24,6 +31,21 @@ export interface Frame {
   v: Reading[];
 }
 
+export interface ProcessEntry {
+  pid: number;
+  comm: string;
+  state: string;
+  cpu_percent: number;
+  rss_bytes: number;
+}
+
+export interface ProcessSnapshot {
+  at: string;
+  by_cpu: ProcessEntry[];
+  by_rss: ProcessEntry[];
+  scanned: number;
+}
+
 export class RequestError extends Error {
   constructor(
     readonly status: number,
@@ -46,6 +68,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function fetchSnapshot(tier: Tier): Promise<Snapshot> {
   return request<Snapshot>(`/api/history?tier=${tier}`);
+}
+
+export function fetchProcesses(): Promise<ProcessSnapshot> {
+  return request<ProcessSnapshot>("/api/processes");
 }
 
 export function isAuthenticated(): Promise<boolean> {
