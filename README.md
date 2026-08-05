@@ -15,13 +15,20 @@ running Pi-hole.
 
 ## Status
 
-Milestone 0. CPU, memory and temperature collectors are working end to end;
-the remaining collectors, packaging and CI are not written yet. See
-[Roadmap](#roadmap).
+Collectors for CPU, memory, thermal, throttle, clock, disk, filesystem,
+network, uptime and self-monitor are in tree, with a Prometheus `/metrics`
+endpoint and a process top list. Packaging and release automation land via
+GoReleaser.
 
 ## Install
 
-Download a binary from the releases page, or build from source:
+### From a release (recommended)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/felipefrizzo/pistat/main/scripts/install.sh | sudo bash
+```
+
+Or download a binary from the releases page, or build from source:
 
 ```sh
 git clone https://github.com/felipefrizzo/pistat
@@ -90,6 +97,8 @@ next to your DNS server as close to zero as a network service gets.
 | `GET /api/session` | Whether the caller is authenticated |
 | `GET /api/history?tier=live\|history` | Backfill, as columnar JSON |
 | `GET /api/stream` | Live samples, as Server-Sent Events |
+| `GET /api/processes` | Top processes by CPU and RSS |
+| `GET /metrics` | Prometheus text exposition |
 
 Everything except login and the static bundle requires either the session
 cookie or `Authorization: Bearer <token>`.
@@ -166,20 +175,19 @@ and licences.
 Shipped:
 
 - CPU total and per-core, memory and swap, SoC temperature
+- Throttle/undervoltage latch, CPU clock, disk I/O, filesystem capacity,
+  network rates, uptime, self-monitor
+- Top processes via `/api/processes`
 - Two-tier in-memory retention, SSE streaming, columnar backfill
 - Token authentication with session cookies, optional TLS
-- Hardened systemd unit
+- Prometheus `/metrics`
+- Hardened systemd unit, GoReleaser, install script, CI
 
-Next, toward 1.0:
+Possible later:
 
-- Throttling and undervoltage, from the `rpi_volt` hwmon alarm, latched so that
-  an event at three in the morning is still visible at breakfast
-- CPU clock, disk usage and I/O, per-interface network throughput, uptime
-- Top processes by CPU and resident memory, on a slower ticker than the core
-  sampler
-- A self-monitoring collector, so pistat's own cost is visible in its own UI
-- `/metrics` in Prometheus exposition format
-- GoReleaser builds and an install script
+- Optional Pi-hole collector
+- Remote sink / fleet mode
+- Curated fixtures from more board models
 
 ## Licence
 
