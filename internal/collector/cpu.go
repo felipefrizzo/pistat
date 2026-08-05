@@ -41,7 +41,7 @@ func NewCPU(fsys fs.FS) (Collector, error) {
 
 	data, err := reader.Read(statPath)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, statPath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, statPath, err)
 	}
 
 	cores := countCores(data)

@@ -1,5 +1,5 @@
 {
-  "//": "For editors and `tsc --noEmit` only. Bundling is done by esbuild via the Go API; see web/build.",
+  "//": "For editors and `tsc --noEmit` only. Bundling is done by esbuild via the Go API; see web/bundler.",
   "compilerOptions": {
     "target": "ES2020",
     "module": "ESNext",

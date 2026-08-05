@@ -37,12 +37,18 @@ var diskSeries = []Series{
 func NewDisk(fsys fs.FS) (Collector, error) {
 	reader := procfs.NewReader(fsys)
 
-	if _, err := reader.Read(diskstatsPath); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, diskstatsPath, err)
+	data, err := reader.Read(diskstatsPath)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, diskstatsPath, err)
 	}
 
 	devices, err := listBlockDevices(fsys)
 	if err != nil || len(devices) == 0 {
+		// Fixtures and minimal chroots may omit /sys/block; fall back to the
+		// whole-disk names visible in diskstats itself.
+		devices = wholeDisksFromStats(data)
+	}
+	if len(devices) == 0 {
 		return nil, fmt.Errorf("%w: no block devices under %s", ErrUnsupported, blockDir)
 	}
 
@@ -58,12 +64,7 @@ func listBlockDevices(fsys fs.FS) (map[string]struct{}, error) {
 	devices := make(map[string]struct{}, len(entries))
 	for _, entry := range entries {
 		name := entry.Name()
-		// Skip virtual devices that are not backed by media.
-		switch name {
-		case "loop", "ram", "dm-":
-			continue
-		}
-		if hasPrefix(name, "loop") || hasPrefix(name, "ram") || hasPrefix(name, "dm-") {
+		if name == ".keep" || !isWholeDisk(name) {
 			continue
 		}
 		if procfs.Exists(fsys, path.Join(blockDir, name)) {
@@ -71,6 +72,44 @@ func listBlockDevices(fsys fs.FS) (map[string]struct{}, error) {
 		}
 	}
 	return devices, nil
+}
+
+func wholeDisksFromStats(data []byte) map[string]struct{} {
+	devices := make(map[string]struct{})
+	for len(data) > 0 {
+		var line []byte
+		line, data = procfs.NextLine(data)
+
+		_, rest := procfs.NextField(line)
+		_, rest = procfs.NextField(rest)
+		name, _ := procfs.NextField(rest)
+		if len(name) == 0 || !isWholeDisk(string(name)) {
+			continue
+		}
+		devices[string(name)] = struct{}{}
+	}
+	return devices
+}
+
+func isWholeDisk(name string) bool {
+	if hasPrefix(name, "loop") || hasPrefix(name, "ram") || hasPrefix(name, "dm-") {
+		return false
+	}
+	// Partitions end in a digit (sda1, mmcblk0p1, nvme0n1p2). Whole devices
+	// either end in a letter (sda) or in a non-partition suffix (mmcblk0, nvme0n1).
+	if name == "" {
+		return false
+	}
+	if name[len(name)-1] < '0' || name[len(name)-1] > '9' {
+		return true
+	}
+	// mmcblk0 / nvme0n1 are whole disks; mmcblk0p1 / nvme0n1p1 are not.
+	for i := 0; i < len(name)-1; i++ {
+		if name[i] == 'p' && name[i+1] >= '0' && name[i+1] <= '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func hasPrefix(s, prefix string) bool {

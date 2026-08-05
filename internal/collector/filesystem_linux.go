@@ -33,7 +33,7 @@ func NewFilesystem(fsys fs.FS) (Collector, error) {
 	data, err := reader.Read(mountinfoPath)
 	if err != nil {
 		if data, err = reader.Read("proc/mounts"); err != nil {
-			return nil, fmt.Errorf("%w: mount table unreadable: %v", ErrUnsupported, err)
+			return nil, fmt.Errorf("%w: mount table unreadable: %w", ErrUnsupported, err)
 		}
 		return newFilesystemFromMounts(data)
 	}

@@ -12,7 +12,7 @@ import (
 
 func TestThrottleLatchesUndervoltage(t *testing.T) {
 	fsys := fstest.MapFS{
-		"sys/class/hwmon/hwmon1/name":           &fstest.MapFile{Data: []byte("rpi_volt\n")},
+		"sys/class/hwmon/hwmon1/name":            &fstest.MapFile{Data: []byte("rpi_volt\n")},
 		"sys/class/hwmon/hwmon1/in0_lcrit_alarm": &fstest.MapFile{Data: []byte("0\n")},
 	}
 

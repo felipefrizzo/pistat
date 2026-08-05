@@ -101,7 +101,7 @@ func (s *Sampler) refresh(at time.Time) {
 
 	for _, entry := range entries {
 		name := entry.Name()
-		if len(name) == 0 || name[0] < '0' || name[0] > '9' {
+		if name == "" || name[0] < '0' || name[0] > '9' {
 			continue
 		}
 		pid, err := strconv.Atoi(name)

@@ -35,7 +35,7 @@ func NewNetwork(fsys fs.FS) (Collector, error) {
 
 	data, err := reader.Read(netDevPath)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, netDevPath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, netDevPath, err)
 	}
 
 	names := listInterfaces(data)

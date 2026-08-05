@@ -1,0 +1,7 @@
+# svu drives the auto-tag job on main. See https://github.com/caarlos0/svu
+#
+# v0: true keeps 0.x semver rules — breaking changes bump minor, not major,
+# until the project deliberately cuts 1.0.0.
+v0: true
+tag:
+  prefix: v

@@ -32,7 +32,7 @@ func NewThermal(fsys fs.FS) (Collector, error) {
 
 	zones, err := fs.ReadDir(fsys, thermalDir)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, thermalDir, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, thermalDir, err)
 	}
 
 	zonePath, err := selectZone(reader, zones)
@@ -42,7 +42,7 @@ func NewThermal(fsys fs.FS) (Collector, error) {
 
 	tempPath := path.Join(zonePath, "temp")
 	if _, err := reader.Read(tempPath); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, tempPath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, tempPath, err)
 	}
 
 	return &Thermal{reader: reader, tempPath: tempPath}, nil

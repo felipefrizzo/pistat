@@ -10,11 +10,11 @@ all: ui build
 
 .PHONY: ui
 ui: ## bundle the front-end into web/dist
-	go run ./web/build
+	go run ./web/bundler
 
 .PHONY: ui-dev
 ui-dev: ## bundle the front-end unminified, with source maps
-	go run ./web/build -dev
+	go run ./web/bundler -dev
 
 .PHONY: build
 build: ## build for the host
@@ -42,7 +42,12 @@ check: ## everything CI runs
 		exit 1; \
 	fi
 	go vet ./...
+	golangci-lint run ./...
 	go test ./...
+
+.PHONY: lint
+lint: ## run golangci-lint
+	golangci-lint run ./...
 
 .PHONY: run
 run: ui build ## run against the live host

@@ -1,0 +1,110 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            printf 'gofmt needed:\n%s\n' "$unformatted"
+            exit 1
+          fi
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.12.2
+
+      - name: vet
+        run: go vet ./...
+
+      - name: test
+        run: go test ./...
+
+      - name: build ui
+        run: go run ./web/bundler
+
+      - name: build binary
+        run: CGO_ENABLED=0 go build -trimpath -o /tmp/pistat ./cmd/pistat
+
+  # After main is green, ask svu for the next semver from conventional commits.
+  # GITHUB_TOKEN tag pushes do not trigger other workflows, so GoReleaser runs
+  # here when the version actually changes.
+  tag:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install svu
+        run: go install github.com/caarlos0/svu/v3@v3.4.1
+
+      - name: Compute next version
+        id: ver
+        run: |
+          set -euo pipefail
+
+          current="$(svu current)"
+          next="$(svu next)"
+
+          printf 'current=%s\n' "${current}"
+          printf 'next=%s\n' "${next}"
+          echo "current=${current}" >>"${GITHUB_OUTPUT}"
+          echo "next=${next}" >>"${GITHUB_OUTPUT}"
+
+          if [ "${next}" = "${current}" ]; then
+            echo "changed=false" >>"${GITHUB_OUTPUT}"
+            printf 'no feat/fix/breaking commits since %s — skipping tag\n' "${current}"
+          else
+            echo "changed=true" >>"${GITHUB_OUTPUT}"
+          fi
+
+      - name: Create and push tag
+        if: steps.ver.outputs.changed == 'true'
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          next="${{ steps.ver.outputs.next }}"
+          git tag -a "${next}" -m "Release ${next}"
+          git push origin "refs/tags/${next}"
+
+      - name: Release
+        if: steps.ver.outputs.changed == 'true'
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

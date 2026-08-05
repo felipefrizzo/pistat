@@ -1,7 +1,7 @@
 // Package web carries the built front-end into the binary.
 //
 // web/dist is a committed build artefact so that `go build` alone produces a
-// working binary. Regenerate it with `go run ./web/build` after changing
+// working binary. Regenerate it with `go run ./web/bundler` after changing
 // anything under web/src.
 package web
 
