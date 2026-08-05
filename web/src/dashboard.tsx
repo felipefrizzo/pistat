@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 
-import { fetchSnapshot, logout, type Frame, type Tier } from "./api";
+import {
+  fetchProcesses,
+  fetchSnapshot,
+  logout,
+  type Frame,
+  type ProcessSnapshot,
+  type Tier,
+} from "./api";
 import { Chart, type ChartSeries } from "./chart";
-import { formatValue } from "./format";
+import { formatBytes, formatValue } from "./format";
 import { Timeline } from "./timeline";
 
 /** Retained points per tier, matching the server's ring buffer. */
 const CAPACITY: Record<Tier, number> = { live: 300, history: 2160 };
 
 const CORE_COLOURS = ["#7aa2f7", "#9ece6a", "#e0af68", "#bb9af7", "#f7768e", "#7dcfff"];
+const NET_COLOURS = ["#7aa2f7", "#bb9af7", "#7dcfff", "#9ece6a"];
 
 type Status = "connecting" | "live" | "reconnecting";
 
@@ -21,9 +29,8 @@ export function Dashboard({ onSignedOut }: DashboardProps) {
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
   const [error, setError] = useState<string | null>(null);
+  const [processes, setProcesses] = useState<ProcessSnapshot | null>(null);
 
-  // Bumped on every appended frame. The Timeline mutates in place to avoid
-  // copying every column once a second; this is what tells Preact to re-render.
   const [revision, setRevision] = useState(0);
   const current = useRef<Timeline | null>(null);
 
@@ -49,8 +56,6 @@ export function Dashboard({ onSignedOut }: DashboardProps) {
   }, [tier]);
 
   useEffect(() => {
-    // Only the live tier is a tail of the present; the history tier is a fixed
-    // window that the server rewrites every ten seconds.
     if (tier !== "live") {
       return;
     }
@@ -68,6 +73,23 @@ export function Dashboard({ onSignedOut }: DashboardProps) {
 
     return () => stream.close();
   }, [tier, timeline]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = () => {
+      fetchProcesses()
+        .then((snap) => !cancelled && setProcesses(snap))
+        .catch(() => undefined);
+    };
+
+    load();
+    const id = window.setInterval(load, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
 
   const signOut = useCallback(() => {
     logout()
@@ -98,6 +120,7 @@ export function Dashboard({ onSignedOut }: DashboardProps) {
 
       <Tiles timeline={timeline} revision={revision} />
       <Charts timeline={timeline} revision={revision} />
+      {processes && <ProcessTables snapshot={processes} />}
     </>
   );
 }
@@ -146,6 +169,13 @@ function Tiles({
         { key: "mem.used", label: "RAM used" },
         { key: "mem.available", label: "RAM available" },
         { key: "temp.cpu", label: "Temperature" },
+        { key: "cpu.freq", label: "Frequency" },
+        { key: "host.uptime", label: "Uptime" },
+        { key: "throttle.undervoltage", label: "Undervoltage" },
+        { key: "throttle.undervoltage_sticky", label: "UV since start" },
+        { key: "self.cpu", label: "pistat CPU" },
+        { key: "self.rss", label: "pistat RSS" },
+        { key: "fs.root.used", label: "Root used" },
       ].filter((tile) => timeline.columnOf(tile.key) !== undefined),
     [timeline],
   );
@@ -156,8 +186,10 @@ function Tiles({
         const unit =
           timeline.meta.find((series) => series.key === tile.key)?.unit ??
           "percent";
+        const warn =
+          tile.key.startsWith("throttle.") && timeline.latest(tile.key) === 1;
         return (
-          <div class="tile" key={tile.key}>
+          <div class={`tile${warn ? " warn" : ""}`} key={tile.key}>
             <span class="tile-label">{tile.label}</span>
             <span class="tile-value">
               {formatValue(timeline.latest(tile.key), unit)}
@@ -179,23 +211,25 @@ function Charts({
   const cpuSeries: ChartSeries[] = useMemo(() => {
     const cores = timeline
       .keysMatching("cpu.")
-      .filter((series) => series.key !== "cpu.total");
+      .filter((series) => series.key !== "cpu.total" && series.key !== "cpu.freq");
 
     return [
       { key: "cpu.total", label: "Total", colour: "#ffffff", width: 2 },
       ...cores.map((series, i) => ({
         key: series.key,
         label: series.label,
-        colour: CORE_COLOURS[i % CORE_COLOURS.length],
+        colour: CORE_COLOURS[i % CORE_COLOURS.length]!,
       })),
     ];
   }, [timeline]);
 
   const memorySeries: ChartSeries[] = useMemo(
-    () => [
-      { key: "mem.used", label: "Used", colour: "#7aa2f7", width: 2 },
-      { key: "mem.cached", label: "Cached", colour: "#565f89" },
-    ],
+    () =>
+      [
+        { key: "mem.used", label: "Used", colour: "#7aa2f7", width: 2 },
+        { key: "mem.cached", label: "Cached", colour: "#565f89" },
+        { key: "self.rss", label: "pistat", colour: "#bb9af7" },
+      ].filter((series) => timeline.columnOf(series.key) !== undefined),
     [timeline],
   );
 
@@ -204,9 +238,28 @@ function Charts({
     [timeline],
   );
 
+  const diskSeries: ChartSeries[] = useMemo(
+    () =>
+      [
+        { key: "disk.read_bps", label: "Read", colour: "#9ece6a", width: 2 },
+        { key: "disk.write_bps", label: "Write", colour: "#f7768e", width: 2 },
+      ].filter((series) => timeline.columnOf(series.key) !== undefined),
+    [timeline],
+  );
+
+  const networkSeries: ChartSeries[] = useMemo(
+    () =>
+      timeline.keysMatching("net.").map((series, i) => ({
+        key: series.key,
+        label: series.label,
+        colour: NET_COLOURS[i % NET_COLOURS.length]!,
+        width: 1.5,
+      })),
+    [timeline],
+  );
+
   const data = useCallback(
     (series: ChartSeries[]) => timeline.chartData(series.map((s) => s.key)),
-    // revision is the signal that the mutable timeline changed.
     [timeline, revision],
   );
 
@@ -231,6 +284,65 @@ function Charts({
         series={temperatureSeries}
         data={data(temperatureSeries)}
       />
+      {diskSeries.length > 0 && (
+        <Chart
+          title="Disk I/O"
+          unit="bps"
+          series={diskSeries}
+          data={data(diskSeries)}
+        />
+      )}
+      {networkSeries.length > 0 && (
+        <Chart
+          title="Network"
+          unit="bps"
+          series={networkSeries}
+          data={data(networkSeries)}
+        />
+      )}
     </section>
+  );
+}
+
+function ProcessTables({ snapshot }: { snapshot: ProcessSnapshot }) {
+  return (
+    <section class="processes">
+      <ProcessTable title="Top CPU" rows={snapshot.by_cpu} />
+      <ProcessTable title="Top RSS" rows={snapshot.by_rss} />
+    </section>
+  );
+}
+
+function ProcessTable({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: ProcessSnapshot["by_cpu"];
+}) {
+  return (
+    <div class="process-panel">
+      <h2>{title}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>PID</th>
+            <th>Command</th>
+            <th>CPU</th>
+            <th>RSS</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${title}-${row.pid}`}>
+              <td>{row.pid}</td>
+              <td class="comm">{row.comm}</td>
+              <td>{row.cpu_percent.toFixed(1)}%</td>
+              <td>{formatBytes(row.rss_bytes)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
