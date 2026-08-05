@@ -38,7 +38,7 @@ func NewDisk(fsys fs.FS) (Collector, error) {
 	reader := procfs.NewReader(fsys)
 
 	if _, err := reader.Read(diskstatsPath); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, diskstatsPath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, diskstatsPath, err)
 	}
 
 	devices, err := listBlockDevices(fsys)

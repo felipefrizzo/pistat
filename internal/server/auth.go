@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"net"
 	"net/http"
 	"sync"
@@ -21,8 +20,6 @@ const (
 	loginAttemptsPerWindow = 5
 	loginWindow            = time.Minute
 )
-
-var errUnauthorized = errors.New("unauthorized")
 
 // auth guards every endpoint with a single shared token.
 //

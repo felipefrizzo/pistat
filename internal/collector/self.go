@@ -50,10 +50,10 @@ func NewSelf(fsys fs.FS) (Collector, error) {
 	}
 
 	if _, err := reader.Read(stat); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, stat, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, stat, err)
 	}
 	if _, err := reader.Read(status); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, status, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, status, err)
 	}
 
 	return &Self{
@@ -94,7 +94,7 @@ func (s *Self) Collect(dst []float64) error {
 		return fmt.Errorf("read %s: %w", s.status, err)
 	}
 
-	if rss, ok := parseVmRSS(statusData); ok {
+	if rss, ok := parseVMRSS(statusData); ok {
 		dst[1] = float64(rss)
 	}
 
@@ -127,7 +127,7 @@ func processBusyJiffies(data []byte) (uint64, error) {
 	return utime + stime, nil
 }
 
-func parseVmRSS(data []byte) (uint64, bool) {
+func parseVMRSS(data []byte) (uint64, bool) {
 	for len(data) > 0 {
 		var line []byte
 		line, data = procfs.NextLine(data)

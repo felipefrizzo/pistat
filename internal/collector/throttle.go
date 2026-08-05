@@ -35,7 +35,7 @@ func NewThrottle(fsys fs.FS) (Collector, error) {
 	}
 
 	if _, err := reader.Read(alarmPath); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, alarmPath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, alarmPath, err)
 	}
 
 	return &Throttle{reader: reader, alarmPath: alarmPath}, nil
@@ -44,7 +44,7 @@ func NewThrottle(fsys fs.FS) (Collector, error) {
 func findRpiVoltAlarm(reader *procfs.Reader, fsys fs.FS) (string, error) {
 	entries, err := fs.ReadDir(fsys, hwmonDir)
 	if err != nil {
-		return "", fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, hwmonDir, err)
+		return "", fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, hwmonDir, err)
 	}
 
 	for _, entry := range entries {

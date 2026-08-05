@@ -22,7 +22,7 @@ func NewUptime(fsys fs.FS) (Collector, error) {
 	reader := procfs.NewReader(fsys)
 
 	if _, err := reader.Read(uptimePath); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, uptimePath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, uptimePath, err)
 	}
 
 	return &Uptime{reader: reader}, nil

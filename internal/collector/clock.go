@@ -44,7 +44,7 @@ func NewClock(fsys fs.FS) (Collector, error) {
 	}
 
 	if _, err := reader.Read(freqPath); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, freqPath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, freqPath, err)
 	}
 
 	return &Clock{reader: reader, path: freqPath}, nil

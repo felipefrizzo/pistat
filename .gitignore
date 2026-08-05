@@ -2,6 +2,7 @@
 # that `go build` alone produces a working binary.
 /bin/
 /dist/
+.cache/
 
 # Local runtime configuration; it holds the access token.
 pistat.toml

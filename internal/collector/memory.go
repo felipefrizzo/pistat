@@ -65,7 +65,7 @@ func NewMemory(fsys fs.FS) (Collector, error) {
 	reader := procfs.NewReader(fsys)
 
 	if _, err := reader.Read(meminfoPath); err != nil {
-		return nil, fmt.Errorf("%w: %s unreadable: %v", ErrUnsupported, meminfoPath, err)
+		return nil, fmt.Errorf("%w: %s unreadable: %w", ErrUnsupported, meminfoPath, err)
 	}
 
 	return &Memory{reader: reader}, nil

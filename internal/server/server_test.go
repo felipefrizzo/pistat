@@ -3,6 +3,7 @@ package server_test
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -59,7 +60,7 @@ func newTestServer(t *testing.T) (*httptest.Server, *server.Hub) {
 func get(t *testing.T, ts *httptest.Server, path string, decorate ...func(*http.Request)) *http.Response {
 	t.Helper()
 
-	request, err := http.NewRequest(http.MethodGet, ts.URL+path, nil)
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, ts.URL+path, http.NoBody)
 	if err != nil {
 		t.Fatalf("build request: %v", err)
 	}
@@ -79,11 +80,13 @@ func get(t *testing.T, ts *httptest.Server, path string, decorate ...func(*http.
 func postLogin(t *testing.T, ts *httptest.Server, token string) *http.Response {
 	t.Helper()
 
-	response, err := ts.Client().Post(
-		ts.URL+"/api/login",
-		"application/json",
-		strings.NewReader(`{"token":`+quote(token)+`}`),
-	)
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, ts.URL+"/api/login", strings.NewReader(`{"token":`+quote(token)+`}`))
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+
+	response, err := ts.Client().Do(request)
 	if err != nil {
 		t.Fatalf("POST /api/login: %v", err)
 	}
@@ -187,7 +190,11 @@ func TestLogoutInvalidatesTheSession(t *testing.T) {
 
 	postLogin(t, ts, testToken)
 
-	if _, err := ts.Client().Post(ts.URL+"/api/logout", "application/json", nil); err != nil {
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, ts.URL+"/api/logout", http.NoBody)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+	if _, err := ts.Client().Do(request); err != nil {
 		t.Fatalf("POST /api/logout: %v", err)
 	}
 
@@ -212,7 +219,7 @@ func TestStreamDeliversPublishedFrames(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/stream", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/stream", http.NoBody)
 	if err != nil {
 		t.Fatalf("build request: %v", err)
 	}
@@ -233,7 +240,7 @@ func TestStreamDeliversPublishedFrames(t *testing.T) {
 	hub.Publish([]byte(`{"t":1,"v":[42]}`))
 
 	line, err := bufio.NewReader(response.Body).ReadString('\n')
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		t.Fatalf("read stream: %v", err)
 	}
 
