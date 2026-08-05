@@ -84,6 +84,7 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("GET /api/history", s.auth.protect(http.HandlerFunc(s.handleHistory)))
 	mux.Handle("GET /api/stream", s.auth.protect(http.HandlerFunc(s.handleStream)))
 	mux.Handle("GET /api/processes", s.auth.protect(http.HandlerFunc(s.handleProcesses)))
+	mux.Handle("GET /metrics", s.auth.protect(http.HandlerFunc(s.handleMetrics)))
 
 	// The UI itself is unauthenticated: it is a static bundle that reveals
 	// nothing, and it needs to load in order to ask for the token.
@@ -118,6 +119,15 @@ func (s *Server) handleProcesses(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, s.processes.Snapshot())
+}
+
+func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+
+	if err := s.ring.WritePrometheus(w); err != nil {
+		s.log.Error("write prometheus exposition", "error", err)
+	}
 }
 
 // ListenAndServe blocks until ctx is cancelled or the listener fails.
