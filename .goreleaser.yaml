@@ -5,7 +5,7 @@ project_name: pistat
 before:
   hooks:
     - go mod tidy
-    - go run ./web/build
+    - go run ./web/bundler
 
 builds:
   - id: pistat

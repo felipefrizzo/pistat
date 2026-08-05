@@ -39,7 +39,7 @@ jobs:
         run: go test ./...
 
       - name: build ui
-        run: go run ./web/build
+        run: go run ./web/bundler
 
       - name: build binary
         run: CGO_ENABLED=0 go build -trimpath -o /tmp/pistat ./cmd/pistat
