@@ -97,7 +97,7 @@ func isWholeDisk(name string) bool {
 	}
 	// Partitions end in a digit (sda1, mmcblk0p1, nvme0n1p2). Whole devices
 	// either end in a letter (sda) or in a non-partition suffix (mmcblk0, nvme0n1).
-	if len(name) == 0 {
+	if name == "" {
 		return false
 	}
 	if name[len(name)-1] < '0' || name[len(name)-1] > '9' {
