@@ -14,6 +14,7 @@ import (
 
 	"github.com/felipefrizzo/pistat/internal/collector"
 	"github.com/felipefrizzo/pistat/internal/config"
+	"github.com/felipefrizzo/pistat/internal/process"
 	"github.com/felipefrizzo/pistat/internal/sampler"
 	"github.com/felipefrizzo/pistat/internal/server"
 	"github.com/felipefrizzo/pistat/internal/store"
@@ -62,6 +63,7 @@ func run() error {
 	series := collector.AllSeries(collectors)
 	ring := store.New(series, store.DefaultConfig())
 	hub := server.NewHub()
+	procs := process.New(options.root, 5*time.Second)
 
 	log.Info("starting",
 		"version", version,
@@ -74,16 +76,18 @@ func run() error {
 	defer stop()
 
 	go sampler.New(collectors, ring, hub, options.interval, log).Run(ctx)
+	go procs.Run(ctx)
 
 	httpServer := server.New(server.Options{
-		Addr:    cfg.Listen,
-		Token:   cfg.Token,
-		TLSCert: cfg.TLSCert,
-		TLSKey:  cfg.TLSKey,
-		Ring:    ring,
-		Hub:     hub,
-		UI:      web.FS(),
-		Log:     log,
+		Addr:      cfg.Listen,
+		Token:     cfg.Token,
+		TLSCert:   cfg.TLSCert,
+		TLSKey:    cfg.TLSKey,
+		Ring:      ring,
+		Hub:       hub,
+		Processes: procs,
+		UI:        web.FS(),
+		Log:       log,
 	})
 
 	if err := httpServer.ListenAndServe(ctx); err != nil {
