@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/felipefrizzo/pistat/internal/process"
 	"github.com/felipefrizzo/pistat/internal/store"
 )
 
@@ -20,8 +21,9 @@ type Options struct {
 	TLSCert string
 	TLSKey  string
 
-	Ring *store.Ring
-	Hub  *Hub
+	Ring      *store.Ring
+	Hub       *Hub
+	Processes *process.Sampler
 
 	// UI is the built front-end, served at the root.
 	UI fs.FS
@@ -31,12 +33,13 @@ type Options struct {
 
 // Server owns the HTTP listener.
 type Server struct {
-	options Options
-	auth    *auth
-	hub     *Hub
-	ring    *store.Ring
-	http    *http.Server
-	log     *slog.Logger
+	options   Options
+	auth      *auth
+	hub       *Hub
+	ring      *store.Ring
+	processes *process.Sampler
+	http      *http.Server
+	log       *slog.Logger
 }
 
 // Timeouts. There is deliberately no write timeout: the event stream is a
@@ -49,11 +52,12 @@ const (
 
 func New(options Options) *Server {
 	s := &Server{
-		options: options,
-		auth:    newAuth(options.Token, options.TLSCert != "" && options.TLSKey != ""),
-		hub:     options.Hub,
-		ring:    options.Ring,
-		log:     options.Log,
+		options:   options,
+		auth:      newAuth(options.Token, options.TLSCert != "" && options.TLSKey != ""),
+		hub:       options.Hub,
+		ring:      options.Ring,
+		processes: options.Processes,
+		log:       options.Log,
 	}
 
 	s.http = &http.Server{
@@ -79,6 +83,7 @@ func (s *Server) routes() http.Handler {
 
 	mux.Handle("GET /api/history", s.auth.protect(http.HandlerFunc(s.handleHistory)))
 	mux.Handle("GET /api/stream", s.auth.protect(http.HandlerFunc(s.handleStream)))
+	mux.Handle("GET /api/processes", s.auth.protect(http.HandlerFunc(s.handleProcesses)))
 
 	// The UI itself is unauthenticated: it is a static bundle that reveals
 	// nothing, and it needs to load in order to ask for the token.
@@ -104,6 +109,15 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	if err := s.ring.WriteSnapshot(w, tier); err != nil {
 		s.log.Error("write snapshot", "error", err)
 	}
+}
+
+func (s *Server) handleProcesses(w http.ResponseWriter, r *http.Request) {
+	if s.processes == nil {
+		writeError(w, http.StatusNotFound, "process sampler disabled")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, s.processes.Snapshot())
 }
 
 // ListenAndServe blocks until ctx is cancelled or the listener fails.

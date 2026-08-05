@@ -21,6 +21,8 @@ const (
 	UnitCelsius Unit = "celsius"
 	UnitHertz   Unit = "hertz"
 	UnitBool    Unit = "bool"
+	UnitSeconds Unit = "seconds"
+	UnitBps     Unit = "bps"
 )
 
 // Series is the static description of one metric.
@@ -57,14 +59,24 @@ type Factory func(fsys fs.FS) (Collector, error)
 // New metric sources are added here rather than through an init-time registry,
 // so the set is explicit, ordered and greppable.
 var Factories = map[string]Factory{
-	"cpu":     NewCPU,
-	"memory":  NewMemory,
-	"thermal": NewThermal,
+	"cpu":        NewCPU,
+	"memory":     NewMemory,
+	"thermal":    NewThermal,
+	"throttle":   NewThrottle,
+	"clock":      NewClock,
+	"uptime":     NewUptime,
+	"disk":       NewDisk,
+	"filesystem": NewFilesystem,
+	"network":    NewNetwork,
+	"self":       NewSelf,
 }
 
 // Order fixes the presentation order of the default set, since map iteration
 // is randomised.
-var Order = []string{"cpu", "memory", "thermal"}
+var Order = []string{
+	"cpu", "memory", "thermal", "throttle", "clock",
+	"disk", "filesystem", "network", "uptime", "self",
+}
 
 // Build constructs every enabled collector supported by fsys.
 //
